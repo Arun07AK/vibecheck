@@ -66,7 +66,7 @@ const CODE_SMELL_PATTERNS = [
   },
   {
     name: 'No Input Validation',
-    regex: /req\.body\.\w+(?!\s*(?:&&|\|\||\.trim|\.length|\?\.))/g,
+    regex: /req\.body\.\w+\b(?!\s*(?:&&|\|\||\.trim|\.length|\?\.))/g,
     severity: 'MEDIUM',
     description: 'Using request body values without validation can lead to unexpected behavior or security issues.',
     fix: 'Validate and sanitize all user input. Use a library like Joi, Zod, or express-validator.',
