@@ -36,7 +36,7 @@ test('finds a private key stored as a .pem file', async () => {
 test('finds unquoted values in .env files and reports the original line', async () => {
   const issues = await scanFiles(secretScanner, { '.env': `PORT=3000\nexport JWT_SECRET=${chars(20)}\nDB_PASSWORD=${chars(12)}\n` });
   assert.deepStrictEqual(issues.map((i) => [i.title, i.lineNumber]), [['Generic Password Detected', 3], ['Generic Secret Detected', 2]]);
-  assert.strictEqual(issues[1].codeSnippet, `export JWT_SECRET=${chars(20)}`);
+  assert.strictEqual(issues[1].codeSnippet, `export JWT_SECRET=${chars(5)}****`);
 });
 
 test('ignores placeholders in .env.example, empty values and references', async () => {

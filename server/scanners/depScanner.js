@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const { maskSecrets } = require('./secretScanner');
 
 // Known hallucinated/non-existent packages that AI often suggests
 const HALLUCINATED_PACKAGES = new Set([
@@ -58,6 +59,7 @@ async function scan(repoPath) {
       };
 
       const checks = Object.entries(allDeps || {}).map(async ([name, version]) => {
+        const codeSnippet = maskSecrets(`"${name}": "${version}"`); // a version can be a git address with a token
         // Check for hallucinated packages
         if (HALLUCINATED_PACKAGES.has(name)) {
           issues.push({
@@ -67,7 +69,7 @@ async function scan(repoPath) {
             description: `The package "${name}" does not exist on npm. This is likely an AI hallucination — the LLM invented a package name that sounds useful but doesn't exist. Installing it could lead to a supply chain attack (slopsquatting).`,
             filePath: 'package.json',
             lineNumber: null,
-            codeSnippet: `"${name}": "${version}"`,
+            codeSnippet,
             fixSuggestion: `Remove "${name}" from package.json. Search npm for a real package that provides this functionality. Verify the package exists before adding it.`,
           });
           return;
@@ -81,10 +83,10 @@ async function scan(repoPath) {
             scanner: 'dependencies',
             severity: severity === 'CRITICAL' ? 'CRITICAL' : severity === 'HIGH' ? 'HIGH' : 'MEDIUM',
             title: `Vulnerable Dependency: ${name} (${vuln.id})`,
-            description: vuln.summary || `Known vulnerability in ${name}@${version}`,
+            description: vuln.summary || maskSecrets(`Known vulnerability in ${name}@${version}`),
             filePath: 'package.json',
             lineNumber: null,
-            codeSnippet: `"${name}": "${version}"`,
+            codeSnippet,
             fixSuggestion: `Update ${name} to the latest patched version. Run: npm audit fix or npm update ${name}`,
           });
         }
@@ -114,7 +116,7 @@ async function scan(repoPath) {
           description: vuln.summary || `Known vulnerability in ${name}`,
           filePath: 'requirements.txt',
           lineNumber: i + 1,
-          codeSnippet: line.trim(),
+          codeSnippet: maskSecrets(line.trim()),
           fixSuggestion: `Update ${name} to the latest patched version.`,
         }));
       }));

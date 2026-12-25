@@ -5,6 +5,7 @@ const path = require('path');
 const fs = require('fs');
 
 const secretScanner = require('../scanners/secretScanner');
+const { maskSecrets } = secretScanner;
 const depScanner = require('../scanners/depScanner');
 const piiScanner = require('../scanners/piiScanner');
 const codeSmellScanner = require('../scanners/codeSmellScanner');
@@ -264,7 +265,7 @@ module.exports = function (db) {
         description: i.description,
         filePath: i.file_path,
         lineNumber: i.line_number,
-        codeSnippet: i.code_snippet,
+        codeSnippet: i.code_snippet && maskSecrets(i.code_snippet, i.file_path || ''),
         fixSuggestion: i.fix_suggestion,
       })),
       severityCounts: {
@@ -311,7 +312,7 @@ module.exports = function (db) {
     for (const [filePath, fileIssues] of Object.entries(issuesByFile)) {
       let content = '';
       try {
-        content = readInside(repoPath, filePath);
+        content = maskSecrets(readInside(repoPath, filePath), filePath);
       } catch {
         content = '// File not accessible';
       }
@@ -337,7 +338,7 @@ module.exports = function (db) {
   // Knowledge base patterns
   router.get('/patterns', (req, res) => {
     const patterns = db.prepare('SELECT * FROM patterns ORDER BY frequency DESC LIMIT 50').all();
-    res.json(patterns);
+    res.json(patterns.map((p) => ({ ...p, code_snippet: p.code_snippet && maskSecrets(p.code_snippet, p.file_pattern || '') })));
   });
 
   return router;

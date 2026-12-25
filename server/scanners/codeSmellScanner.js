@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const { snippet } = require('./secretScanner');
 
 const CODE_SMELL_PATTERNS = [
   {
@@ -116,7 +117,7 @@ async function scan(repoPath) {
             description: pattern.description,
             filePath: relPath,
             lineNumber: i + 1,
-            codeSnippet: lines[i].trim().substring(0, 200),
+            codeSnippet: snippet(lines[i], relPath),
             fixSuggestion: pattern.fix,
           });
         }

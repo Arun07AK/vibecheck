@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const { snippet } = require('./secretScanner');
 
 // Every real payment card number passes the Luhn checksum.
 function passesLuhn(text) {
@@ -98,7 +99,7 @@ async function scan(repoPath) {
             description: `Found potential ${pattern.name.toLowerCase()} in source code. Personal data should never be hardcoded.`,
             filePath: relPath,
             lineNumber: i + 1,
-            codeSnippet: lines[i].trim().substring(0, 200),
+            codeSnippet: snippet(lines[i], relPath),
             fixSuggestion: pattern.fix,
           });
         }
