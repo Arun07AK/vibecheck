@@ -1,8 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const express = require('express');
-const { summarizeIssues } = require('../agents/runAgents');
+const { summarizeIssues, buildContext } = require('../agents/runAgents');
 const scanRoutes = require('../routes/scan');
+const { withServer } = require('./helpers');
 
 const issue = (n, severity = 'LOW') => ({
   scanner: 'code-smells', severity, title: `Issue ${n}`, description: 'x'.repeat(200),
@@ -40,4 +41,17 @@ test('long issue lists keep the most severe and say how many were left out', () 
   assert.strictEqual(lines.length, 251);
   assert.match(lines[0], /^\[CRITICAL\] Issue 999/);
   assert.strictEqual(lines[250], '...and 51 more issues of equal or lower severity');
+});
+
+test('agents opened from a saved report know the files of the repo', async () => {
+  await withServer(async (call, db) => {
+    const { lastInsertRowid: id } = db.prepare('INSERT INTO scans (repo_url, repo_path) VALUES (?, ?)')
+      .run('https://github.com/user/repo', __dirname);
+    db.prepare('INSERT INTO issues (scan_id, file_path) VALUES (?, ?), (?, ?), (?, NULL)').run(id, 'src/a.js', id, 'src/a.js', id);
+    const { body: report } = await call('GET', `/api/scan/${id}`);
+    assert.strictEqual(report.repoUrl, 'https://github.com/user/repo');
+    assert.ok(buildContext(report.repoPath, report).fileList.split('\n').includes('agents.test.js'));
+    // The clone is gone.
+    assert.strictEqual(buildContext('/does-not-exist', report).fileList, '(only the files with findings are known)\nsrc/a.js');
+  });
 });

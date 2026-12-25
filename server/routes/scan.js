@@ -253,7 +253,7 @@ module.exports = function (db) {
     res.json({
       scanId: scan.id,
       repoUrl: scan.repo_url,
-      repoPath: scan.repo_url,
+      repoPath: scan.repo_path || scan.repo_url,
       score: scan.score,
       verdict: scan.verdict,
       verdictColor: getVerdictColor(scan.verdict),

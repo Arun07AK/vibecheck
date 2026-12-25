@@ -222,8 +222,15 @@ function summarizeIssues(issues) {
   return lines.join('\n');
 }
 
+// Clones are deleted a few minutes after the scan. The files with findings are still known then.
+function listFilesWithIssues(issues) {
+  const files = [...new Set(issues.map(i => i.filePath).filter(Boolean))].slice(0, 50);
+  return ['(only the files with findings are known)', ...files].join('\n');
+}
+
 function buildContext(repoPath, scanResults) {
-  return { fileList: getFileList(repoPath), issuesSummary: summarizeIssues(scanResults.issues || []) };
+  const issues = scanResults.issues || [];
+  return { fileList: getFileList(repoPath) || listFilesWithIssues(issues), issuesSummary: summarizeIssues(issues) };
 }
 
 function generateTemplateFix(agent, context) {
@@ -283,4 +290,4 @@ async function runAgents(repoPath, scanResults) {
   return results;
 }
 
-module.exports = { runAgents, summarizeIssues };
+module.exports = { runAgents, summarizeIssues, buildContext };
