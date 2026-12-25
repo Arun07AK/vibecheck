@@ -16,7 +16,7 @@ function ScoreCircle({ score, verdict, verdictColor }) {
     const stepTime = Math.max(1500 / (score || 1), 10);
     const timer = setInterval(() => {
       start++;
-      setDisplayScore(start);
+      setDisplayScore(Math.min(start, score));
       if (start >= score) { clearInterval(timer); setTimeout(() => setShowGrade(true), 300); }
     }, stepTime);
     return () => clearInterval(timer);
