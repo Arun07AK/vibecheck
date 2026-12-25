@@ -8,7 +8,7 @@ const { spawnSync } = require('child_process');
 // Starts of a match that never completes, repeated to fill one very long line.
 const REPEATED = [
   'a:', 'http://a:b', 'mysql://a', 'eyJ', 'eyJa.', '-----BEGIN A', 'password="a', 'sk-', '"a@', '"a.b@',
-  'exec("a', "query('a", 'query(`a', 'console.log(', 'console.log(key ', 'Access-Control-Allow-Origin', 'catch(', 'catch(a(', 'catch ', 'req.body.a ',
+  'exec("a', "query('a", 'query(`a', 'console.log(', 'console.log(key ', 'Access-Control-Allow-Origin', 'catch(', 'catch(a(', 'catch(x', 'catch ', 'req.body.a ',
 ];
 
 // A pattern that rereads the line from every start needs minutes for these lines, so the limit is far from both

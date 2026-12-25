@@ -16,7 +16,8 @@ const CODE_SMELL_PATTERNS = [
   },
   {
     name: 'Empty Catch Block',
-    regex: /catch\s*(?:\([^()]*(?:\([^()]*)?\)\s*)?\{\s*\}/g,
+    // Stops at the next catch( so that a line with many of them is read only once.
+    regex: /catch\s*(?:\((?:(?!catch\s*\()[^)])*\)\s*)?\{\s*\}/g,
     multiline: true,
     severity: 'MEDIUM',
     description: 'Empty catch blocks silently swallow errors, making bugs invisible and debugging impossible.',
