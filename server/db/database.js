@@ -1,8 +1,8 @@
 const Database = require('better-sqlite3');
 const path = require('path');
 
-function initDB() {
-  const db = new Database(path.join(__dirname, 'vibecheck.db'));
+function initDB(file = path.join(__dirname, 'vibecheck.db')) {
+  const db = new Database(file);
 
   db.pragma('journal_mode = WAL');
 

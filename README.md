@@ -50,6 +50,15 @@ ANTHROPIC_API_KEY=your-key npm run dev
 # Backend: http://localhost:3001
 ```
 
+The server listens on `127.0.0.1` only and answers only its own page and command-line tools. To run it for others, set:
+
+| Variable | Default | Meaning |
+|----------|---------|---------|
+| `VIBECHECK_HOST` | `127.0.0.1` | Address to listen on, e.g. `0.0.0.0` |
+| `VIBECHECK_CLIENT_ORIGIN` | `http://localhost:5173` | Address people open the page at, e.g. `https://vibecheck.example.com`. Separate several with commas |
+
+There is no login: anyone who can open the page can scan and read folders on that machine.
+
 > **Note:** The AI Simulation and AI Agents features require your own Anthropic API key. The static scanners (secrets, dependencies, PII, code smells), scoring, and knowledge base work without it. Get a key at [console.anthropic.com](https://console.anthropic.com).
 
 ## API Endpoints

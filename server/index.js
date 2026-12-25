@@ -6,30 +6,12 @@
  * @license MIT — Copyright (c) 2026 Arun AK
  * @repo https://github.com/Arun07AK/vibecheck
  */
-const express = require('express');
-const cors = require('cors');
-const path = require('path');
 const { initDB } = require('./db/database');
-const scanRoutes = require('./routes/scan');
-const badgeRoutes = require('./routes/badge');
+const { createApp } = require('./app');
 
-const app = express();
 const PORT = process.env.PORT || 3001;
+const HOST = process.env.VIBECHECK_HOST || '127.0.0.1';
 
-app.use(cors());
-
-// Init database
-const db = initDB();
-
-// Routes
-app.use('/api', scanRoutes(db));
-app.use('/api', badgeRoutes(db));
-
-// Health check
-app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', timestamp: new Date().toISOString() });
-});
-
-app.listen(PORT, () => {
-  console.log(`VibeCheck server running on port ${PORT}`);
+createApp(initDB()).listen(PORT, HOST, () => {
+  console.log(`VibeCheck server running on http://${HOST}:${PORT}`);
 });
