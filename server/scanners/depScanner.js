@@ -12,11 +12,14 @@ const HALLUCINATED_PACKAGES = new Set([
   'ai-code-reviewer', 'deep-search-engine',
 ]);
 
+const OSV_TIMEOUT_MS = 10000;
+
 async function checkOSV(packageName, version, ecosystem = 'npm') {
   try {
     const response = await fetch('https://api.osv.dev/v1/query', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(OSV_TIMEOUT_MS),
       body: JSON.stringify({
         package: { name: packageName, ecosystem },
         version: version?.replace(/[\^~>=<]/g, '') || undefined,
@@ -27,6 +30,13 @@ async function checkOSV(packageName, version, ecosystem = 'npm') {
   } catch {
     return [];
   }
+}
+
+// Returns { name, version } for a requirements.txt line, or null for options, URLs and paths.
+function parseRequirement(line) {
+  const spec = line.replace(/(^|\s)#.*$/, '').split(';')[0].replace(/\s+/g, '');
+  const match = spec.match(/^([A-Za-z0-9][\w.-]*)(?:\[[^\]]*\])?(?:(?:[=~]==?|[<>]=?)([\w.+!-]+).*|!=.*)?$/);
+  return match && { name: match[1], version: match[2] };
 }
 
 async function scan(repoPath) {
@@ -86,26 +96,24 @@ async function scan(repoPath) {
       const content = fs.readFileSync(reqPath, 'utf-8');
       const lines = content.split('\n');
 
-      for (let i = 0; i < lines.length; i++) {
-        const line = lines[i].trim();
-        if (!line || line.startsWith('#')) continue;
-        const [name, version] = line.split(/[=><]+/);
-        if (!name) continue;
+      const found = await Promise.all(lines.map(async (line, i) => {
+        const requirement = parseRequirement(line);
+        if (!requirement) return [];
 
-        const vulns = await checkOSV(name.trim(), version?.trim(), 'PyPI');
-        for (const vuln of vulns.slice(0, 3)) {
-          issues.push({
-            scanner: 'dependencies',
-            severity: 'HIGH',
-            title: `Vulnerable Dependency: ${name.trim()} (${vuln.id})`,
-            description: vuln.summary || `Known vulnerability in ${name.trim()}`,
-            filePath: 'requirements.txt',
-            lineNumber: i + 1,
-            codeSnippet: line,
-            fixSuggestion: `Update ${name.trim()} to the latest patched version.`,
-          });
-        }
-      }
+        const { name, version } = requirement;
+        const vulns = await checkOSV(name, version, 'PyPI');
+        return vulns.slice(0, 3).map((vuln) => ({
+          scanner: 'dependencies',
+          severity: 'HIGH',
+          title: `Vulnerable Dependency: ${name} (${vuln.id})`,
+          description: vuln.summary || `Known vulnerability in ${name}`,
+          filePath: 'requirements.txt',
+          lineNumber: i + 1,
+          codeSnippet: line.trim(),
+          fixSuggestion: `Update ${name} to the latest patched version.`,
+        }));
+      }));
+      issues.push(...found.flat());
     } catch { /* ignore */ }
   }
 
