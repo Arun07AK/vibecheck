@@ -97,8 +97,8 @@ jobs:
           node-version: '18'
       - name: Install VibeCheck
         run: |
-          git clone https://github.com/Arun07AK/vibecheck.git /tmp/vibecheck
-          cd /tmp/vibecheck/server && npm install --production
+          # The scanners need no npm packages
+          git clone --depth 1 https://github.com/Arun07AK/vibecheck.git /tmp/vibecheck
       - name: Run Scan
         run: |
           cd /tmp/vibecheck/server && node -e "

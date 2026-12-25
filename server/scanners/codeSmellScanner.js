@@ -1,5 +1,10 @@
 const fs = require('fs');
 const path = require('path');
+const { snippet } = require('./secretScanner');
+
+// The part of a line before the last place a text occurs. "A followed anywhere by B" is checked as "A before
+// the last B", because a pattern like /A.*B/ takes seconds on a very long line with many As and no B.
+const before = (line, text) => line.slice(0, Math.max(0, line.lastIndexOf(text)));
 
 const CODE_SMELL_PATTERNS = [
   {
@@ -11,7 +16,9 @@ const CODE_SMELL_PATTERNS = [
   },
   {
     name: 'Empty Catch Block',
-    regex: /catch\s*\([^)]*\)\s*\{\s*\}/g,
+    // Stops at the next catch( so that a line with many of them is read only once.
+    regex: /catch\s*(?:\((?:(?!catch\s*\()[^)])*\)\s*)?\{\s*\}/g,
+    multiline: true,
     severity: 'MEDIUM',
     description: 'Empty catch blocks silently swallow errors, making bugs invisible and debugging impossible.',
     fix: 'Log the error at minimum: catch(err) { console.error(err); }. Better: handle the error appropriately or re-throw it.',
@@ -32,7 +39,8 @@ const CODE_SMELL_PATTERNS = [
   },
   {
     name: 'SQL Injection Risk',
-    regex: /(?:query|execute|exec)\s*\(\s*[`'"].*\$\{|(?:query|execute|exec)\s*\(\s*['"].*\+/g,
+    test: (line) => /(?:query|execute|exec)\s*\(\s*[`'"]/.test(before(line, '${'))
+      || /(?:query|execute|exec)\s*\(\s*['"]/.test(before(line, '+')),
     severity: 'CRITICAL',
     description: 'String concatenation in SQL queries allows SQL injection attacks. An attacker could read, modify, or delete your entire database.',
     fix: 'Use parameterized queries or prepared statements. Never concatenate user input into SQL strings.',
@@ -53,14 +61,14 @@ const CODE_SMELL_PATTERNS = [
   },
   {
     name: 'Disabled Security (CORS *)',
-    regex: /(?:cors\(\)|Access-Control-Allow-Origin.*\*)/g,
+    test: (line) => line.includes('cors()') || before(line, '*').includes('Access-Control-Allow-Origin'),
     severity: 'MEDIUM',
     description: 'Wildcard CORS allows any website to make requests to your API, potentially exposing data.',
     fix: 'Restrict CORS to specific trusted origins: cors({ origin: "https://yourdomain.com" })',
   },
   {
     name: 'No Input Validation',
-    regex: /req\.body\.\w+(?!\s*(?:&&|\|\||\.trim|\.length|\?\.))/g,
+    regex: /req\.body\.\w+\b(?!\s*(?:&&|\|\||\.trim|\.length|\?\.))/g,
     severity: 'MEDIUM',
     description: 'Using request body values without validation can lead to unexpected behavior or security issues.',
     fix: 'Validate and sanitize all user input. Use a library like Joi, Zod, or express-validator.',
@@ -77,6 +85,7 @@ const CODE_SMELL_PATTERNS = [
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', '.next', '__pycache__', 'venv', '.venv']);
 const CODE_EXTENSIONS = new Set(['.js', '.jsx', '.ts', '.tsx', '.py', '.rb', '.go', '.java', '.php']);
 
+// Links are skipped: they can point outside the scanned folder.
 function getFiles(dir, files = []) {
   const entries = fs.readdirSync(dir, { withFileTypes: true });
   for (const entry of entries) {
@@ -84,11 +93,24 @@ function getFiles(dir, files = []) {
     const fullPath = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       getFiles(fullPath, files);
-    } else if (CODE_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
+    } else if (entry.isFile() && CODE_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
       files.push(fullPath);
     }
   }
   return files;
+}
+
+// The numbers (from 0) of the lines where a match starts, for patterns that can span lines.
+function findStartLines(content, regex) {
+  const found = new Set();
+  let line = 0;
+  let position = 0;
+  for (const { index } of content.matchAll(regex)) {
+    line += content.slice(position, index).split('\n').length - 1;
+    position = index;
+    found.add(line);
+  }
+  return found;
 }
 
 async function scan(repoPath) {
@@ -105,9 +127,13 @@ async function scan(repoPath) {
     const relPath = path.relative(repoPath, filePath);
 
     for (const pattern of CODE_SMELL_PATTERNS) {
+      const startLines = pattern.multiline && findStartLines(content, pattern.regex);
+      const matches = (i) => {
+        if (startLines) return startLines.has(i);
+        return pattern.test ? pattern.test(lines[i]) : lines[i].search(pattern.regex) >= 0;
+      };
       for (let i = 0; i < lines.length; i++) {
-        pattern.regex.lastIndex = 0;
-        if (pattern.regex.test(lines[i])) {
+        if (matches(i)) {
           issues.push({
             scanner: 'code-smells',
             severity: pattern.severity,
@@ -115,7 +141,7 @@ async function scan(repoPath) {
             description: pattern.description,
             filePath: relPath,
             lineNumber: i + 1,
-            codeSnippet: lines[i].trim().substring(0, 200),
+            codeSnippet: snippet(lines[i], relPath),
             fixSuggestion: pattern.fix,
           });
         }

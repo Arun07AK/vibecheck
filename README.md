@@ -18,8 +18,8 @@ AI writes 80% of new code. 24.7% of it has security flaws. 19.7% of AI-suggested
 
 ## What VibeCheck Does
 
-1. **4 Static Scanners** — Secrets (20+ patterns), Dependencies (OSV.dev CVEs + hallucinated packages), PII (email, phone, Aadhaar, SSN), Code Smells (eval, empty catch, XSS, SQL injection)
-2. **AI Simulation** — Playwright MCP gives Claude Sonnet 4.6 direct browser control (21 tools). The AI navigates the app, types XSS payloads, clicks buttons, and verifies vulnerabilities in real-time.
+1. **4 Static Scanners** — Secrets (20+ patterns; stored and shown shortened, like `sk-proj-****wxyz`), Dependencies (OSV.dev CVEs + hallucinated packages), PII (email, phone, Aadhaar, SSN), Code Smells (eval, empty catch, XSS, SQL injection)
+2. **AI Simulation** — Playwright MCP gives Claude Sonnet 4.6 direct browser control (21 tools). The AI navigates the app, types XSS payloads, clicks buttons, and verifies vulnerabilities in real-time. Simulation installs and runs the scanned repo's own code on your machine, so only turn it on for repos you trust.
 3. **Scoring** — 0-100 score with letter grade (A+ to F) and verdict (GO / WARNING / NO-GO)
 4. **5 AI Agents** — Security, UX, Performance, Scalability, Production Readiness — each generates copy-paste fix prompts
 5. **Knowledge Base** — Learns from every scan. 34 repos scanned, 50 patterns, 11,540+ issues tracked.
@@ -32,7 +32,7 @@ AI writes 80% of new code. 24.7% of it has security flaws. 19.7% of AI-suggested
 | Frontend | React, Tailwind CSS, Vite, Lucide Icons |
 | Backend | Node.js, Express |
 | AI Simulation | Playwright MCP, Claude Sonnet 4.6 (Anthropic API) |
-| AI Agents | Claude Sonnet 4.6 |
+| AI Agents | Claude Haiku 4.5 (Anthropic API) |
 | Database | SQLite (better-sqlite3) |
 | CVE Data | OSV.dev API |
 | CI/CD | GitHub Actions |
@@ -50,13 +50,22 @@ ANTHROPIC_API_KEY=your-key npm run dev
 # Backend: http://localhost:3001
 ```
 
-> **Note:** The AI Simulation and AI Agents features require your own Anthropic API key. The static scanners (secrets, dependencies, PII, code smells), scoring, and knowledge base work without it. Get a key at [console.anthropic.com](https://console.anthropic.com).
+The server listens on `127.0.0.1` only and answers only its own page and command-line tools. To run it for others, set:
+
+| Variable | Default | Meaning |
+|----------|---------|---------|
+| `VIBECHECK_HOST` | `127.0.0.1` | Address to listen on, e.g. `0.0.0.0` |
+| `VIBECHECK_CLIENT_ORIGIN` | `http://localhost:5173` | Address people open the page at, e.g. `https://vibecheck.example.com`. Separate several with commas |
+
+There is no login: anyone who can open the page can scan and read folders on that machine.
+
+> **Note:** The AI Simulation and AI Agents features require your own Anthropic API key. The static scanners (secrets, dependencies, PII, code smells), scoring, and knowledge base work without it. Without a key, the agents show generic checklists that are marked as templates. Get a key at [console.anthropic.com](https://console.anthropic.com).
 
 ## API Endpoints
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/api/scan` | POST | Scan GitHub repo |
+| `/api/scan` | POST | Scan a public GitHub, GitLab or Bitbucket repo by its `https://` address |
 | `/api/scan-local` | POST | Scan local directory |
 | `/api/scan/:id` | GET | Load saved scan |
 | `/api/scan/:id/files` | GET | Heatmap file data |
@@ -64,6 +73,7 @@ ANTHROPIC_API_KEY=your-key npm run dev
 | `/api/badge/:id` | GET | SVG badge |
 | `/api/history` | GET | Past scans |
 | `/api/patterns` | GET | Knowledge base |
+| `/api/stats` | GET | Total scans, issues and patterns |
 | `/api/health` | GET | Health check |
 
 ## What Makes Us Different

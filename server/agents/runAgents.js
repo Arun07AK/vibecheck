@@ -209,23 +209,122 @@ function getFileList(repoPath) {
   return files.slice(0, 50).join('\n');
 }
 
-function buildContext(repoPath, scanResults) {
-  const fileList = getFileList(repoPath);
-  const issuesSummary = (scanResults.issues || [])
-    .map(i => `[${i.severity}] ${i.title} — ${i.filePath || 'N/A'}:${i.lineNumber || '?'} — ${i.description}`)
-    .join('\n');
-  return { fileList, issuesSummary };
+// The summary goes into five prompts, so very long lists are cut to the most severe issues.
+const MAX_ISSUES_IN_PROMPT = 250;
+const SEVERITY_ORDER = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'];
+
+function summarizeIssues(issues) {
+  const kept = issues.length <= MAX_ISSUES_IN_PROMPT ? issues : [...issues]
+    .sort((a, b) => SEVERITY_ORDER.indexOf(a.severity) - SEVERITY_ORDER.indexOf(b.severity))
+    .slice(0, MAX_ISSUES_IN_PROMPT);
+  const lines = kept.map(i => `[${i.severity}] ${i.title} — ${i.filePath || 'N/A'}:${i.lineNumber || '?'} — ${i.description}`);
+  if (kept.length < issues.length) lines.push(`...and ${issues.length - kept.length} more issues of equal or lower severity`);
+  return lines.join('\n');
 }
 
-function generateTemplateFix(agent, context) {
-  const templates = {
-    security: `## Security Assessment\nMultiple security issues detected including exposed secrets and code injection risks.\n\n## Risk Level: HIGH\n\n## Copy-Paste Fix Prompt\n\`\`\`\nReview my codebase for security issues. Specifically:\n1. Move all hardcoded secrets to environment variables\n2. Add input validation on all user-facing endpoints\n3. Replace eval() with safe alternatives\n4. Add proper CORS configuration\n5. Sanitize all innerHTML assignments\n\`\`\`\n\n## Top 3 Priorities\n1. Remove hardcoded API keys and passwords immediately\n2. Fix SQL injection and XSS vulnerabilities\n3. Add input validation on all endpoints`,
-    ux: `## UX Assessment\nThe app has silent failure modes and missing error feedback due to empty catch blocks and unhandled errors.\n\n## Copy-Paste Fix Prompt\n\`\`\`\nImprove error handling UX in my app:\n1. Replace all empty catch blocks with user-friendly error messages\n2. Add loading states to all async operations\n3. Add form validation with clear error messages\n4. Add a global error boundary component\n\`\`\`\n\n## Top 3 UX Fixes\n1. Show error messages instead of silent failures\n2. Add loading spinners during API calls\n3. Add input validation with inline feedback`,
-    performance: `## Performance Assessment\nSynchronous I/O and console.log statements will degrade performance under load.\n\n## Copy-Paste Fix Prompt\n\`\`\`\nOptimize my app's performance:\n1. Replace all readFileSync/writeFileSync with async versions\n2. Remove console.log statements or replace with a logger\n3. Add response caching for repeated queries\n4. Implement connection pooling for database\n\`\`\`\n\n## Top 3 Performance Wins\n1. Switch to async file I/O\n2. Add caching layer\n3. Remove excessive logging`,
-    scalability: `## Scalability Assessment\nHardcoded localhost URLs and lack of configuration management prevent deployment scaling.\n\n## Copy-Paste Fix Prompt\n\`\`\`\nMake my app scalable:\n1. Replace all hardcoded URLs with environment variables\n2. Add a configuration management system\n3. Make the app stateless (no in-memory state)\n4. Add database connection pooling\n\`\`\`\n\n## Top 3 Scalability Improvements\n1. Externalize all configuration\n2. Remove hardcoded URLs\n3. Add horizontal scaling support`,
-    production: `## Production Readiness Assessment\nThe app is not production-ready due to exposed secrets, missing error handling, and hardcoded configuration.\n\n## Readiness Level: NOT READY\n\n## Copy-Paste Fix Prompt\n\`\`\`\nPrepare my app for production:\n1. Move all secrets to environment variables\n2. Add proper error handling and logging\n3. Add a health check endpoint\n4. Configure security headers (helmet)\n5. Set up proper CORS\n6. Add a Dockerfile\n\`\`\`\n\n## Pre-Launch Checklist\n- [ ] All secrets in env vars\n- [ ] Error handling on all routes\n- [ ] Health check endpoint\n- [ ] Security headers configured\n- [ ] CORS restricted to known origins`,
+// Clones are deleted a few minutes after the scan. The files with findings are still known then.
+function listFilesWithIssues(issues) {
+  const files = [...new Set(issues.map(i => i.filePath).filter(Boolean))].slice(0, 50);
+  return ['(only the files with findings are known)', ...files].join('\n');
+}
+
+function buildContext(repoPath, scanResults) {
+  const issues = scanResults.issues || [];
+  return { fileList: getFileList(repoPath) || listFilesWithIssues(issues), issuesSummary: summarizeIssues(issues) };
+}
+
+// Shown when no AI answer is available. These texts are the same for every repo, so they must not claim to have found anything.
+const TEMPLATES = {
+  security: `## Security Checklist
+
+## Copy-Paste Prompt
+\`\`\`
+Review my codebase for security issues. Specifically:
+1. Move all hardcoded secrets to environment variables
+2. Add input validation on all user-facing endpoints
+3. Replace eval() with safe alternatives
+4. Add proper CORS configuration
+5. Sanitize all innerHTML assignments
+\`\`\`
+
+## Usual Priorities
+1. No API keys or passwords in the code
+2. No SQL injection or XSS
+3. Input validation on all endpoints`,
+  ux: `## UX Checklist
+
+## Copy-Paste Prompt
+\`\`\`
+Improve error handling UX in my app:
+1. Replace all empty catch blocks with user-friendly error messages
+2. Add loading states to all async operations
+3. Add form validation with clear error messages
+4. Add a global error boundary component
+\`\`\`
+
+## Usual Priorities
+1. Error messages instead of silent failures
+2. Loading spinners during API calls
+3. Input validation with inline feedback`,
+  performance: `## Performance Checklist
+
+## Copy-Paste Prompt
+\`\`\`
+Optimize my app's performance:
+1. Replace all readFileSync/writeFileSync with async versions
+2. Remove console.log statements or replace with a logger
+3. Add response caching for repeated queries
+4. Implement connection pooling for database
+\`\`\`
+
+## Usual Priorities
+1. Async file I/O
+2. A caching layer
+3. No excessive logging`,
+  scalability: `## Scalability Checklist
+
+## Copy-Paste Prompt
+\`\`\`
+Make my app scalable:
+1. Replace all hardcoded URLs with environment variables
+2. Add a configuration management system
+3. Make the app stateless (no in-memory state)
+4. Add database connection pooling
+\`\`\`
+
+## Usual Priorities
+1. All configuration outside the code
+2. No hardcoded URLs
+3. Horizontal scaling support`,
+  production: `## Production Readiness Checklist
+
+## Copy-Paste Prompt
+\`\`\`
+Prepare my app for production:
+1. Move all secrets to environment variables
+2. Add proper error handling and logging
+3. Add a health check endpoint
+4. Configure security headers (helmet)
+5. Set up proper CORS
+6. Add a Dockerfile
+\`\`\`
+
+## Pre-Launch Checklist
+- [ ] All secrets in env vars
+- [ ] Error handling on all routes
+- [ ] Health check endpoint
+- [ ] Security headers configured
+- [ ] CORS restricted to known origins`,
+};
+
+function templateResult(agent, mode, reason) {
+  return {
+    name: agent.name,
+    icon: agent.icon,
+    domain: agent.domain,
+    analysis: `GENERIC TEMPLATE, NOT A RESULT. ${reason}, so no AI has looked at this repo. The text below is the same for every repo.\n\n${TEMPLATES[agent.domain]}`,
+    mode,
   };
-  return templates[agent.domain] || 'Analysis not available.';
 }
 
 async function runAgents(repoPath, scanResults) {
@@ -233,13 +332,7 @@ async function runAgents(repoPath, scanResults) {
   const useAI = process.env.ANTHROPIC_API_KEY && Anthropic;
 
   if (!useAI) {
-    return AGENTS.map(agent => ({
-      name: agent.name,
-      icon: agent.icon,
-      domain: agent.domain,
-      analysis: generateTemplateFix(agent, context),
-      mode: 'template',
-    }));
+    return AGENTS.map(agent => templateResult(agent, 'template', 'No ANTHROPIC_API_KEY is set'));
   }
 
   const client = new Anthropic();
@@ -260,13 +353,7 @@ async function runAgents(repoPath, scanResults) {
           mode: 'ai',
         };
       } catch (err) {
-        return {
-          name: agent.name,
-          icon: agent.icon,
-          domain: agent.domain,
-          analysis: generateTemplateFix(agent, context),
-          mode: 'fallback',
-        };
+        return templateResult(agent, 'fallback', 'The request to the AI failed');
       }
     })
   );
@@ -274,4 +361,4 @@ async function runAgents(repoPath, scanResults) {
   return results;
 }
 
-module.exports = { runAgents };
+module.exports = { runAgents, summarizeIssues, buildContext };
