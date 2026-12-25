@@ -5,6 +5,8 @@ const PRIVATE_KEY_START = /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----/g;
 const QUOTED_VALUE = /(?<=['"])[^'"]+(?=['"]$)/;
 const URL_LOGIN = /(?<=^[a-z+]+:\/\/).+(?=@)/;
 
+// These run on every line of every file, and generated files have very long lines. A pattern must not start
+// over from many places in a line and read to its end each time (see patternSpeed.test.js).
 // Reports hide the whole match, or only the part that `secret` picks out of it (null: nothing in it is secret).
 const SECRET_PATTERNS = [
   { name: 'AWS Access Key', regex: /AKIA[0-9A-Z]{16}/g, severity: 'CRITICAL' },
@@ -16,14 +18,15 @@ const SECRET_PATTERNS = [
   { name: 'Stripe Publishable', regex: /pk_live_[A-Za-z0-9]{24,}/g, severity: 'HIGH' },
   { name: 'Google API Key', regex: /AIza[0-9A-Za-z\-_]{35}/g, severity: 'CRITICAL' },
   { name: 'Slack Token', regex: /xox[bpors]-[A-Za-z0-9\-]+/g, severity: 'CRITICAL' },
-  { name: 'JWT Token', regex: /eyJ[A-Za-z0-9_-]*\.eyJ[A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+)?/g, severity: 'HIGH' },
+  // Matches from the second part on; the first part only names the algorithm. The end skips tokens already hidden.
+  { name: 'JWT Token', regex: /eyJ(?<=eyJ[A-Za-z0-9_-]*\.eyJ)[A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+)?(?![A-Za-z0-9_-]|\*{4})/g, severity: 'HIGH' },
   { name: 'Private Key', regex: PRIVATE_KEY_START, severity: 'CRITICAL', secret: null },
   { name: 'Generic Password', regex: /(password|passwd|pwd)\s*[=:]\s*['"][^'"]{4,}['"]/gi, severity: 'HIGH', secret: QUOTED_VALUE },
   { name: 'Generic Secret', regex: /(secret|token|api[_-]?key)\s*[=:]\s*['"][^'"]{4,}['"]/gi, severity: 'HIGH', secret: QUOTED_VALUE },
   { name: 'Generic Key', regex: /(ACCESS_KEY|SECRET_KEY|API_SECRET)\s*[=:]\s*['"][^'"]{4,}['"]/gi, severity: 'HIGH', secret: QUOTED_VALUE },
   { name: 'Database URL', regex: /(mysql|postgres(?:ql)?|mongodb(?:\+srv)?):\/\/[^\s'"]+/g, severity: 'CRITICAL', secret: URL_LOGIN },
   { name: 'Hardcoded IP Address', regex: /\b(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\b/g, severity: 'LOW', secret: null },
-  { name: 'Basic Auth in URL', regex: /https?:\/\/[^/\s]+:[^/\s]+@/g, severity: 'CRITICAL', secret: URL_LOGIN },
+  { name: 'Basic Auth in URL', regex: /https?:\/\/[^/\s][^/\s:]*:[^/\s]+@/g, severity: 'CRITICAL', secret: URL_LOGIN },
   { name: 'SendGrid Key', regex: /SG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}/g, severity: 'CRITICAL' },
   { name: 'Twilio Key', regex: /SK[a-f0-9]{32}/g, severity: 'HIGH' },
   { name: 'Mailgun Key', regex: /key-[A-Za-z0-9]{32}/g, severity: 'HIGH' },

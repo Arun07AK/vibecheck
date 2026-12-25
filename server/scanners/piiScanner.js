@@ -49,7 +49,8 @@ const PII_PATTERNS = [
   },
   {
     name: 'Console Logging Sensitive Data',
-    regex: /console\.log\s*\([^)]*(?:password|secret|token|key|auth|credit|ssn|aadhaar)[^)]*\)/gi,
+    regex: /console\.log\s*\(([^)]*\)?)/gi,
+    isValid: (args) => args.endsWith(')') && /password|secret|token|key|auth|credit|ssn|aadhaar/i.test(args),
     severity: 'HIGH',
     fix: 'Remove console.log statements that expose sensitive data. Use a proper logging library with redaction.',
   },

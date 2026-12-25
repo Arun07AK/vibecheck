@@ -2,6 +2,10 @@ const fs = require('fs');
 const path = require('path');
 const { snippet } = require('./secretScanner');
 
+// The part of a line before the last place a character occurs. "A followed anywhere by B" is checked as "A before
+// the last B", because a pattern like /A.*B/ takes seconds on a very long line with many As and no B.
+const before = (line, char) => line.slice(0, Math.max(0, line.lastIndexOf(char)));
+
 const CODE_SMELL_PATTERNS = [
   {
     name: 'eval() Usage',
@@ -12,7 +16,7 @@ const CODE_SMELL_PATTERNS = [
   },
   {
     name: 'Empty Catch Block',
-    regex: /catch\s*\([^)]*\)\s*\{\s*\}/g,
+    regex: /catch\s*\([^()]*(?:\([^()]*)?\)\s*\{\s*\}/g,
     severity: 'MEDIUM',
     description: 'Empty catch blocks silently swallow errors, making bugs invisible and debugging impossible.',
     fix: 'Log the error at minimum: catch(err) { console.error(err); }. Better: handle the error appropriately or re-throw it.',
@@ -33,7 +37,8 @@ const CODE_SMELL_PATTERNS = [
   },
   {
     name: 'SQL Injection Risk',
-    regex: /(?:query|execute|exec)\s*\(\s*[`'"].*\$\{|(?:query|execute|exec)\s*\(\s*['"].*\+/g,
+    test: (line) => /(?:query|execute|exec)\s*\(\s*[`'"]/.test(before(line, '${'))
+      || /(?:query|execute|exec)\s*\(\s*['"]/.test(before(line, '+')),
     severity: 'CRITICAL',
     description: 'String concatenation in SQL queries allows SQL injection attacks. An attacker could read, modify, or delete your entire database.',
     fix: 'Use parameterized queries or prepared statements. Never concatenate user input into SQL strings.',
@@ -54,7 +59,7 @@ const CODE_SMELL_PATTERNS = [
   },
   {
     name: 'Disabled Security (CORS *)',
-    regex: /(?:cors\(\)|Access-Control-Allow-Origin.*\*)/g,
+    test: (line) => line.includes('cors()') || before(line, '*').includes('Access-Control-Allow-Origin'),
     severity: 'MEDIUM',
     description: 'Wildcard CORS allows any website to make requests to your API, potentially exposing data.',
     fix: 'Restrict CORS to specific trusted origins: cors({ origin: "https://yourdomain.com" })',
@@ -108,8 +113,7 @@ async function scan(repoPath) {
 
     for (const pattern of CODE_SMELL_PATTERNS) {
       for (let i = 0; i < lines.length; i++) {
-        pattern.regex.lastIndex = 0;
-        if (pattern.regex.test(lines[i])) {
+        if (pattern.test ? pattern.test(lines[i]) : lines[i].search(pattern.regex) >= 0) {
           issues.push({
             scanner: 'code-smells',
             severity: pattern.severity,
