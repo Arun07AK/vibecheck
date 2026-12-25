@@ -335,6 +335,13 @@ module.exports = function (db) {
     res.json(scans);
   });
 
+  // Totals over all scans. The two lists above and below stop at 50 rows.
+  router.get('/stats', (req, res) => {
+    res.json(db.prepare(`
+      SELECT COUNT(*) AS scans, COALESCE(SUM(issue_count), 0) AS issues, (SELECT COUNT(*) FROM patterns) AS patterns FROM scans
+    `).get());
+  });
+
   // Knowledge base patterns
   router.get('/patterns', (req, res) => {
     const patterns = db.prepare('SELECT * FROM patterns ORDER BY frequency DESC LIMIT 50').all();

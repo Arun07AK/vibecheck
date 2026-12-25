@@ -73,6 +73,7 @@ There is no login: anyone who can open the page can scan and read folders on tha
 | `/api/badge/:id` | GET | SVG badge |
 | `/api/history` | GET | Past scans |
 | `/api/patterns` | GET | Knowledge base |
+| `/api/stats` | GET | Total scans, issues and patterns |
 | `/api/health` | GET | Health check |
 
 ## What Makes Us Different

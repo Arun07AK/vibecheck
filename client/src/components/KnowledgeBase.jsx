@@ -13,17 +13,16 @@ function classifyPattern(name) {
 
 function KnowledgeBase({ onBack }) {
   const [patterns, setPatterns] = useState([]);
-  const [history, setHistory] = useState([]);
+  const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    Promise.all([fetch('/api/patterns').then(r => r.json()), fetch('/api/history').then(r => r.json())])
-      .then(([p, h]) => { setPatterns(p); setHistory(h); setLoading(false); });
+    Promise.all([fetch('/api/patterns').then(r => r.json()), fetch('/api/stats').then(r => r.json())])
+      .then(([p, s]) => { setPatterns(p); setStats(s); setLoading(false); });
   }, []);
 
   if (loading) return <div className="text-center py-20"><Loader2 className="w-6 h-6 text-cyan mx-auto mb-3 animate-spin" /><p className="text-dim text-sm">Loading...</p></div>;
 
-  const totalIssues = history.reduce((sum, s) => sum + (s.issue_count || 0), 0);
   const topPatterns = patterns.slice(0, 15);
   const maxFreq = topPatterns[0]?.frequency || 1;
   const groups = {};
@@ -38,7 +37,7 @@ function KnowledgeBase({ onBack }) {
       </div>
 
       <div className="grid grid-cols-4 gap-3">
-        {[{ label: 'Repos Scanned', value: history.length }, { label: 'Patterns', value: patterns.length }, { label: 'Total Issues', value: totalIssues.toLocaleString() }, { label: 'Top Freq', value: `${maxFreq}x` }].map(s => (
+        {[{ label: 'Repos Scanned', value: stats.scans }, { label: 'Patterns', value: stats.patterns }, { label: 'Total Issues', value: stats.issues.toLocaleString() }, { label: 'Top Freq', value: `${maxFreq}x` }].map(s => (
           <div key={s.label} className="bg-surface border border-border rounded-lg p-4 text-center">
             <div className="text-xl font-bold text-cyan font-mono">{s.value}</div>
             <div className="text-[9px] text-dim mt-1 uppercase tracking-widest">{s.label}</div>
