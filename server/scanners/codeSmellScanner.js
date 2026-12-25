@@ -2,9 +2,9 @@ const fs = require('fs');
 const path = require('path');
 const { snippet } = require('./secretScanner');
 
-// The part of a line before the last place a character occurs. "A followed anywhere by B" is checked as "A before
+// The part of a line before the last place a text occurs. "A followed anywhere by B" is checked as "A before
 // the last B", because a pattern like /A.*B/ takes seconds on a very long line with many As and no B.
-const before = (line, char) => line.slice(0, Math.max(0, line.lastIndexOf(char)));
+const before = (line, text) => line.slice(0, Math.max(0, line.lastIndexOf(text)));
 
 const CODE_SMELL_PATTERNS = [
   {
@@ -16,7 +16,8 @@ const CODE_SMELL_PATTERNS = [
   },
   {
     name: 'Empty Catch Block',
-    regex: /catch\s*\([^()]*(?:\([^()]*)?\)\s*\{\s*\}/g,
+    regex: /catch\s*(?:\([^()]*(?:\([^()]*)?\)\s*)?\{\s*\}/g,
+    multiline: true,
     severity: 'MEDIUM',
     description: 'Empty catch blocks silently swallow errors, making bugs invisible and debugging impossible.',
     fix: 'Log the error at minimum: catch(err) { console.error(err); }. Better: handle the error appropriately or re-throw it.',
@@ -98,6 +99,19 @@ function getFiles(dir, files = []) {
   return files;
 }
 
+// The numbers (from 0) of the lines where a match starts, for patterns that can span lines.
+function findStartLines(content, regex) {
+  const found = new Set();
+  let line = 0;
+  let position = 0;
+  for (const { index } of content.matchAll(regex)) {
+    line += content.slice(position, index).split('\n').length - 1;
+    position = index;
+    found.add(line);
+  }
+  return found;
+}
+
 async function scan(repoPath) {
   const issues = [];
   const files = getFiles(repoPath);
@@ -112,8 +126,13 @@ async function scan(repoPath) {
     const relPath = path.relative(repoPath, filePath);
 
     for (const pattern of CODE_SMELL_PATTERNS) {
+      const startLines = pattern.multiline && findStartLines(content, pattern.regex);
+      const matches = (i) => {
+        if (startLines) return startLines.has(i);
+        return pattern.test ? pattern.test(lines[i]) : lines[i].search(pattern.regex) >= 0;
+      };
       for (let i = 0; i < lines.length; i++) {
-        if (pattern.test ? pattern.test(lines[i]) : lines[i].search(pattern.regex) >= 0) {
+        if (matches(i)) {
           issues.push({
             scanner: 'code-smells',
             severity: pattern.severity,

@@ -16,3 +16,17 @@ test('does not report request values that are checked on the spot', async () => 
     assert.deepStrictEqual(await found(`const x = req.body.name${use};`), [], use);
   }
 });
+
+test('reports empty catch blocks in every form, on the line of the catch', async () => {
+  const code = [
+    'try { a(); } catch (e) {}', 'try { b(); } catch {}', 'try { c(); }', 'catch (err) {', '}',
+    'try { d(); } catch', '{', '', '}', 'load().catch(function () {});', 'try { x() } catch {} try { y() } catch {}',
+  ].join('\n');
+  assert.deepStrictEqual(await found(code), [1, 2, 4, 6, 10, 11].map((line) => ['Empty Catch Block', line]));
+  assert.deepStrictEqual(await found(code.replaceAll('\n', '\r\n')), await found(code));
+});
+
+test('does not report catch blocks that do or explain something', async () => {
+  const code = 'try { a(); } catch (e) { log(e); }\ntry { b(); } catch {\n  // not there yet\n}\nconst x = { catch: {} };\nload().catch(() => {});\n';
+  assert.deepStrictEqual(await found(code), []);
+});
