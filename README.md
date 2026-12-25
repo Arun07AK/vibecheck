@@ -32,7 +32,7 @@ AI writes 80% of new code. 24.7% of it has security flaws. 19.7% of AI-suggested
 | Frontend | React, Tailwind CSS, Vite, Lucide Icons |
 | Backend | Node.js, Express |
 | AI Simulation | Playwright MCP, Claude Sonnet 4.6 (Anthropic API) |
-| AI Agents | Claude Sonnet 4.6 |
+| AI Agents | Claude Haiku 4.5 (Anthropic API) |
 | Database | SQLite (better-sqlite3) |
 | CVE Data | OSV.dev API |
 | CI/CD | GitHub Actions |
