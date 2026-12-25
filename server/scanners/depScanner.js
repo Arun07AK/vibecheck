@@ -39,12 +39,17 @@ function parseRequirement(line) {
   return match && { name: match[1], version: match[2] };
 }
 
+// False for links, which can point outside the scanned folder.
+function isRegularFile(filePath) {
+  return Boolean(fs.lstatSync(filePath, { throwIfNoEntry: false })?.isFile());
+}
+
 async function scan(repoPath) {
   const issues = [];
 
   // Check package.json
   const pkgPath = path.join(repoPath, 'package.json');
-  if (fs.existsSync(pkgPath)) {
+  if (isRegularFile(pkgPath)) {
     try {
       const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
       const allDeps = {
@@ -91,7 +96,7 @@ async function scan(repoPath) {
 
   // Check requirements.txt
   const reqPath = path.join(repoPath, 'requirements.txt');
-  if (fs.existsSync(reqPath)) {
+  if (isRegularFile(reqPath)) {
     try {
       const content = fs.readFileSync(reqPath, 'utf-8');
       const lines = content.split('\n');

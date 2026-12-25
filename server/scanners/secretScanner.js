@@ -28,6 +28,7 @@ const SECRET_PATTERNS = [
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', '.next', '__pycache__', 'venv', '.venv']);
 const CODE_EXTENSIONS = new Set(['.js', '.jsx', '.ts', '.tsx', '.py', '.env', '.json', '.yml', '.yaml', '.toml', '.cfg', '.conf', '.sh', '.bash', '.rb', '.go', '.java', '.php', '.rs', '.pem']);
 
+// Links are skipped: they can point outside the scanned folder.
 function getFiles(dir, files = []) {
   const entries = fs.readdirSync(dir, { withFileTypes: true });
   for (const entry of entries) {
@@ -35,7 +36,7 @@ function getFiles(dir, files = []) {
     const fullPath = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       getFiles(fullPath, files);
-    } else if (CODE_EXTENSIONS.has(path.extname(entry.name).toLowerCase()) || entry.name.startsWith('.env')) {
+    } else if (entry.isFile() && (CODE_EXTENSIONS.has(path.extname(entry.name).toLowerCase()) || entry.name.startsWith('.env'))) {
       files.push(fullPath);
     }
   }

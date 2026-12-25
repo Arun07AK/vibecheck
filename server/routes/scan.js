@@ -83,6 +83,14 @@ function cleanup(dirPath) {
   }
 }
 
+// Reads a file of a scanned folder, unless it really lives somewhere else.
+function readInside(folder, filePath) {
+  const realPath = fs.realpathSync(path.join(folder, filePath));
+  const relative = path.relative(fs.realpathSync(folder), realPath);
+  if (relative.split(path.sep)[0] === '..' || path.isAbsolute(relative)) throw new Error('Outside the scanned folder');
+  return fs.readFileSync(realPath, 'utf-8');
+}
+
 module.exports = function (db) {
   const router = express.Router();
 
@@ -285,10 +293,9 @@ module.exports = function (db) {
     // Read file contents
     const files = [];
     for (const [filePath, fileIssues] of Object.entries(issuesByFile)) {
-      const fullPath = path.join(repoPath, filePath);
       let content = '';
       try {
-        content = fs.readFileSync(fullPath, 'utf-8');
+        content = readInside(repoPath, filePath);
       } catch {
         content = '// File not accessible';
       }
