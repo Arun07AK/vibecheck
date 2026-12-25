@@ -14,12 +14,13 @@ const puppeteer = require('puppeteer');
 let Anthropic;
 try { Anthropic = require('@anthropic-ai/sdk'); } catch { Anthropic = null; }
 
-let MCPClient, StdioClientTransport;
+let MCPClient, StdioClientTransport, getDefaultEnvironment;
 try {
   const mcp = require('@modelcontextprotocol/sdk/client/index.js');
   MCPClient = mcp.Client;
   const transport = require('@modelcontextprotocol/sdk/client/stdio.js');
   StdioClientTransport = transport.StdioClientTransport;
+  getDefaultEnvironment = transport.getDefaultEnvironment;
 } catch { MCPClient = null; }
 
 // --- App startup helpers (unchanged) ---
@@ -44,9 +45,14 @@ function detectStartCommand(repoPath) {
   return null;
 }
 
+// The scanned repo's code only gets basics such as PATH and HOME, never this server's API key or other settings.
+function appEnv(extra) {
+  return { ...getDefaultEnvironment(), ...extra };
+}
+
 function installDeps(repoPath) {
   if (fs.existsSync(path.join(repoPath, 'package.json')) && !fs.existsSync(path.join(repoPath, 'node_modules'))) {
-    try { execSync('npm install --production --no-audit --no-fund', { cwd: repoPath, timeout: 30000, stdio: 'pipe' }); } catch {}
+    try { execSync('npm install --production --no-audit --no-fund', { cwd: repoPath, env: appEnv(), timeout: 30000, stdio: 'pipe' }); } catch {}
   }
 }
 
@@ -71,7 +77,7 @@ function startApp(repoPath) {
     if (!startInfo) return reject(new Error('Cannot detect how to start the app'));
     installDeps(repoPath);
     const port = 4000 + Math.floor(Math.random() * 1000);
-    const env = { ...process.env, PORT: String(port) };
+    const env = appEnv({ PORT: String(port) });
     const proc = spawn(startInfo.cmd, startInfo.args, { cwd: startInfo.cwd, env, stdio: 'pipe' });
     let errOutput = '';
     proc.stderr.on('data', (d) => { errOutput += d.toString(); });
@@ -456,4 +462,4 @@ async function simulate(repoPath) {
   }
 }
 
-module.exports = { simulate };
+module.exports = { simulate, startApp };

@@ -19,7 +19,7 @@ AI writes 80% of new code. 24.7% of it has security flaws. 19.7% of AI-suggested
 ## What VibeCheck Does
 
 1. **4 Static Scanners** — Secrets (20+ patterns), Dependencies (OSV.dev CVEs + hallucinated packages), PII (email, phone, Aadhaar, SSN), Code Smells (eval, empty catch, XSS, SQL injection)
-2. **AI Simulation** — Playwright MCP gives Claude Sonnet 4.6 direct browser control (21 tools). The AI navigates the app, types XSS payloads, clicks buttons, and verifies vulnerabilities in real-time.
+2. **AI Simulation** — Playwright MCP gives Claude Sonnet 4.6 direct browser control (21 tools). The AI navigates the app, types XSS payloads, clicks buttons, and verifies vulnerabilities in real-time. Simulation installs and runs the scanned repo's own code on your machine, so only turn it on for repos you trust.
 3. **Scoring** — 0-100 score with letter grade (A+ to F) and verdict (GO / WARNING / NO-GO)
 4. **5 AI Agents** — Security, UX, Performance, Scalability, Production Readiness — each generates copy-paste fix prompts
 5. **Knowledge Base** — Learns from every scan. 34 repos scanned, 50 patterns, 11,540+ issues tracked.
