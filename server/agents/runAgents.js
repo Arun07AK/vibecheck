@@ -209,12 +209,21 @@ function getFileList(repoPath) {
   return files.slice(0, 50).join('\n');
 }
 
+// The summary goes into five prompts, so very long lists are cut to the most severe issues.
+const MAX_ISSUES_IN_PROMPT = 250;
+const SEVERITY_ORDER = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'];
+
+function summarizeIssues(issues) {
+  const kept = issues.length <= MAX_ISSUES_IN_PROMPT ? issues : [...issues]
+    .sort((a, b) => SEVERITY_ORDER.indexOf(a.severity) - SEVERITY_ORDER.indexOf(b.severity))
+    .slice(0, MAX_ISSUES_IN_PROMPT);
+  const lines = kept.map(i => `[${i.severity}] ${i.title} — ${i.filePath || 'N/A'}:${i.lineNumber || '?'} — ${i.description}`);
+  if (kept.length < issues.length) lines.push(`...and ${issues.length - kept.length} more issues of equal or lower severity`);
+  return lines.join('\n');
+}
+
 function buildContext(repoPath, scanResults) {
-  const fileList = getFileList(repoPath);
-  const issuesSummary = (scanResults.issues || [])
-    .map(i => `[${i.severity}] ${i.title} — ${i.filePath || 'N/A'}:${i.lineNumber || '?'} — ${i.description}`)
-    .join('\n');
-  return { fileList, issuesSummary };
+  return { fileList: getFileList(repoPath), issuesSummary: summarizeIssues(scanResults.issues || []) };
 }
 
 function generateTemplateFix(agent, context) {
@@ -274,4 +283,4 @@ async function runAgents(repoPath, scanResults) {
   return results;
 }
 
-module.exports = { runAgents };
+module.exports = { runAgents, summarizeIssues };

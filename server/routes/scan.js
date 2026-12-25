@@ -86,6 +86,9 @@ function cleanup(dirPath) {
 module.exports = function (db) {
   const router = express.Router();
 
+  // The client posts whole scan results back for agent analysis. The default 100 KB limit fits about 230 issues.
+  router.use(express.json({ limit: '10mb' }));
+
   // Scan GitHub repo
   router.post('/scan', async (req, res) => {
     const { url, enableSimulation } = req.body;
