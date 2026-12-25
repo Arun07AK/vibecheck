@@ -15,6 +15,7 @@ const HALLUCINATED_PACKAGES = new Set([
 
 const OSV_TIMEOUT_MS = 10000;
 
+// Returns the known vulnerabilities of a package, or null when OSV.dev did not answer.
 async function checkOSV(packageName, version, ecosystem = 'npm') {
   try {
     const response = await fetch('https://api.osv.dev/v1/query', {
@@ -26,10 +27,11 @@ async function checkOSV(packageName, version, ecosystem = 'npm') {
         version: version?.replace(/[\^~>=<]/g, '') || undefined,
       }),
     });
+    if (response.status >= 500 || response.status === 429) return null;
     const data = await response.json();
     return data.vulns || [];
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -47,6 +49,15 @@ function isRegularFile(filePath) {
 
 async function scan(repoPath) {
   const issues = [];
+  let lookups = 0;
+  let unanswered = 0;
+
+  async function findVulnerabilities(name, version, ecosystem) {
+    lookups++;
+    const vulns = await checkOSV(name, version, ecosystem);
+    if (!vulns) unanswered++;
+    return (vulns || []).slice(0, 3);
+  }
 
   // Check package.json
   const pkgPath = path.join(repoPath, 'package.json');
@@ -76,8 +87,7 @@ async function scan(repoPath) {
         }
 
         // Check OSV for known vulnerabilities
-        const vulns = await checkOSV(name, version);
-        for (const vuln of vulns.slice(0, 3)) {
+        for (const vuln of await findVulnerabilities(name, version)) {
           const severity = vuln.database_specific?.severity || 'HIGH';
           issues.push({
             scanner: 'dependencies',
@@ -108,8 +118,8 @@ async function scan(repoPath) {
         if (!requirement) return [];
 
         const { name, version } = requirement;
-        const vulns = await checkOSV(name, version, 'PyPI');
-        return vulns.slice(0, 3).map((vuln) => ({
+        const vulns = await findVulnerabilities(name, version, 'PyPI');
+        return vulns.map((vuln) => ({
           scanner: 'dependencies',
           severity: 'HIGH',
           title: `Vulnerable Dependency: ${name} (${vuln.id})`,
@@ -122,6 +132,20 @@ async function scan(repoPath) {
       }));
       issues.push(...found.flat());
     } catch { /* ignore */ }
+  }
+
+  if (unanswered > 0) {
+    issues.push({
+      scanner: 'dependencies',
+      severity: 'LOW',
+      title: unanswered === lookups ? 'Dependency Check Could Not Run' : 'Dependency Check Incomplete',
+      description: `OSV.dev, the vulnerability database, did not answer for ${unanswered} of ${lookups} packages. Known vulnerabilities in them are missing from this report.`,
+      filePath: null,
+      lineNumber: null,
+      codeSnippet: null,
+      fixSuggestion: 'Check that this machine can reach https://api.osv.dev, then scan again.',
+      isNotice: true, // about the scan, not about the code
+    });
   }
 
   return issues;

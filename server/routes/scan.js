@@ -68,7 +68,7 @@ function saveScan(db, repoUrl, repoPath, score, verdict, issues) {
         issue.description, issue.filePath, issue.lineNumber,
         issue.codeSnippet, issue.fixSuggestion
       );
-      upsertPattern.run(issue.title, issue.codeSnippet, issue.filePath, issue.fixSuggestion);
+      if (!issue.isNotice) upsertPattern.run(issue.title, issue.codeSnippet, issue.filePath, issue.fixSuggestion);
     }
     return scanId;
   });
