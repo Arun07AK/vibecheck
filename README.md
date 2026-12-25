@@ -65,7 +65,7 @@ There is no login: anyone who can open the page can scan and read folders on tha
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/api/scan` | POST | Scan GitHub repo |
+| `/api/scan` | POST | Scan a public GitHub, GitLab or Bitbucket repo by its `https://` address |
 | `/api/scan-local` | POST | Scan local directory |
 | `/api/scan/:id` | GET | Load saved scan |
 | `/api/scan/:id/files` | GET | Heatmap file data |

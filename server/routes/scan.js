@@ -83,6 +83,20 @@ function cleanup(dirPath) {
   }
 }
 
+const GIT_HOSTS = ['github.com', 'www.github.com', 'gitlab.com', 'bitbucket.org'];
+
+// Returns the address to clone, or null unless it is a plain https address on a public git host.
+// Folders on this machine have their own route, /scan-local.
+function parseRepoUrl(text) {
+  try {
+    const url = new URL(text);
+    const isPublic = url.protocol === 'https:' && GIT_HOSTS.includes(url.host) && !url.username && !url.password;
+    return isPublic ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
 // Reads a file of a scanned folder, unless it really lives somewhere else.
 function readInside(folder, filePath) {
   const realPath = fs.realpathSync(path.join(folder, filePath));
@@ -99,8 +113,10 @@ module.exports = function (db) {
 
   // Scan GitHub repo
   router.post('/scan', async (req, res) => {
-    const { url, enableSimulation } = req.body;
-    if (!url) return res.status(400).json({ error: 'URL is required' });
+    const { enableSimulation } = req.body;
+    if (!req.body.url) return res.status(400).json({ error: 'URL is required' });
+    const url = parseRepoUrl(req.body.url);
+    if (!url) return res.status(400).json({ error: 'Enter an address like https://github.com/user/repo (GitHub, GitLab or Bitbucket). For anything else, clone it yourself and scan the folder with Local Path.' });
 
     const cloneDir = path.join('/tmp', `vibecheck-${uuidv4()}`);
     try {
@@ -126,7 +142,7 @@ module.exports = function (db) {
       const scanId = saveScan(db, url, cloneDir, score, verdict, issues);
 
       // Delay cleanup so heatmap can read files (clean after 5 min)
-      setTimeout(() => cleanup(cloneDir), 5 * 60 * 1000);
+      setTimeout(() => cleanup(cloneDir), 5 * 60 * 1000).unref();
 
       res.json({
         scanId,
