@@ -1,6 +1,18 @@
 const fs = require('fs');
 const path = require('path');
 
+// Every real payment card number passes the Luhn checksum.
+function passesLuhn(text) {
+  const digits = text.replace(/\D/g, '');
+  let sum = 0;
+  for (let i = 0; i < digits.length; i++) {
+    let d = Number(digits[digits.length - 1 - i]);
+    if (i % 2 === 1) d = d > 4 ? d * 2 - 9 : d * 2;
+    sum += d;
+  }
+  return sum % 10 === 0;
+}
+
 const PII_PATTERNS = [
   {
     name: 'Email Address',
@@ -16,7 +28,8 @@ const PII_PATTERNS = [
   },
   {
     name: 'Aadhaar Number',
-    regex: /\b(\d{4}\s?\d{4}\s?\d{4})\b/g,
+    // The lookarounds skip decimals, UUIDs and 12-digit runs inside a spaced 16-digit card number.
+    regex: /(?<![\d.-]|\b\d{4}\s)\b(\d{4}\s?\d{4}\s?\d{4})\b(?!\.?\d|\s\d{4}\b)/g,
     severity: 'CRITICAL',
     fix: 'Remove Aadhaar numbers immediately. This is a violation of Indian data protection laws.',
   },
@@ -28,7 +41,8 @@ const PII_PATTERNS = [
   },
   {
     name: 'Credit Card Number',
-    regex: /\b(\d{4}[-\s]?\d{4}[-\s]?\d{4}[-\s]?\d{4})\b/g,
+    regex: /(?<![\d.]|\d-)\b(\d{4}[-\s]?\d{4}[-\s]?\d{4}[-\s]?\d{4})\b(?![-.]?\d)/g,
+    isValid: passesLuhn,
     severity: 'CRITICAL',
     fix: 'Remove credit card numbers. Use a payment processor like Stripe — never handle card numbers directly.',
   },
@@ -73,7 +87,8 @@ async function scan(repoPath) {
     for (const pattern of PII_PATTERNS) {
       for (let i = 0; i < lines.length; i++) {
         pattern.regex.lastIndex = 0;
-        const match = pattern.regex.exec(lines[i]);
+        let match = pattern.regex.exec(lines[i]);
+        while (match && pattern.isValid && !pattern.isValid(match[1])) match = pattern.regex.exec(lines[i]);
         if (match) {
           issues.push({
             scanner: 'pii',
