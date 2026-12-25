@@ -59,7 +59,7 @@ The server listens on `127.0.0.1` only and answers only its own page and command
 
 There is no login: anyone who can open the page can scan and read folders on that machine.
 
-> **Note:** The AI Simulation and AI Agents features require your own Anthropic API key. The static scanners (secrets, dependencies, PII, code smells), scoring, and knowledge base work without it. Get a key at [console.anthropic.com](https://console.anthropic.com).
+> **Note:** The AI Simulation and AI Agents features require your own Anthropic API key. The static scanners (secrets, dependencies, PII, code smells), scoring, and knowledge base work without it. Without a key, the agents show generic checklists that are marked as templates. Get a key at [console.anthropic.com](https://console.anthropic.com).
 
 ## API Endpoints
 

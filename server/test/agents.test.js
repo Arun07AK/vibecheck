@@ -1,7 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert');
+const http = require('http');
 const express = require('express');
-const { summarizeIssues, buildContext } = require('../agents/runAgents');
+const { runAgents, summarizeIssues, buildContext } = require('../agents/runAgents');
 const scanRoutes = require('../routes/scan');
 const { withServer } = require('./helpers');
 
@@ -54,4 +55,38 @@ test('agents opened from a saved report know the files of the repo', async () =>
     // The clone is gone.
     assert.strictEqual(buildContext('/does-not-exist', report).fileList, '(only the files with findings are known)\nsrc/a.js');
   });
+});
+
+// Sets environment variables for one test.
+function setEnv(t, values) {
+  const saved = Object.fromEntries(Object.keys(values).map((name) => [name, process.env[name]]));
+  const apply = (vars) => Object.entries(vars).forEach(([name, value]) => {
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
+  });
+  apply(values);
+  t.after(() => apply(saved));
+}
+
+function assertTemplates(agents, mode, reason) {
+  assert.strictEqual(agents.length, 5);
+  for (const agent of agents) {
+    assert.strictEqual(agent.mode, mode);
+    assert.ok(agent.analysis.startsWith(`GENERIC TEMPLATE, NOT A RESULT. ${reason}`), agent.name);
+    assert.match(agent.analysis, /```\n[^`]+\n```/); // the page offers this part for copying
+    assert.doesNotMatch(agent.analysis, /detected|risk level|readiness level|assessment|not production-ready/i, agent.name);
+  }
+}
+
+test('without an API key the agents say that their text is a template', async (t) => {
+  setEnv(t, { ANTHROPIC_API_KEY: undefined });
+  assertTemplates(await runAgents(__dirname, { issues: [] }), 'template', 'No ANTHROPIC_API_KEY is set');
+});
+
+test('when the AI cannot be reached the agents say that their text is a template', async (t) => {
+  const server = http.createServer((req, res) => { res.statusCode = 401; res.end('{}'); }).listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  setEnv(t, { ANTHROPIC_API_KEY: 'test', ANTHROPIC_BASE_URL: `http://127.0.0.1:${server.address().port}` });
+  assertTemplates(await runAgents(__dirname, { issues: [] }), 'fallback', 'The request to the AI failed');
 });

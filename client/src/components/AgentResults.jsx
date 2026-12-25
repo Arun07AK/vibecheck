@@ -14,7 +14,7 @@ function AgentCard({ agent }) {
         <Bot className="w-4 h-4 text-cyan" strokeWidth={1.5} />
         <div className="flex-1">
           <h3 className="text-white text-sm font-medium">{agent.name}</h3>
-          <span className="text-[9px] text-dim">{agent.mode === 'ai' ? 'AI Analysis' : 'Template'}</span>
+          <span className="text-[9px] text-dim">{agent.mode === 'ai' ? 'AI Analysis' : 'Generic template, not based on your scan'}</span>
         </div>
         {copyPrompt && (
           <button onClick={(e) => { e.stopPropagation(); navigator.clipboard.writeText(copyPrompt); setCopied(true); setTimeout(() => setCopied(false), 2000); }}
